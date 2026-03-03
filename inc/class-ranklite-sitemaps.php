@@ -210,6 +210,8 @@ class RankLite_Sitemaps {
 		// Chunked parts.
 		add_rewrite_rule( '^sitemap-post-(\d+)\.xml$', 'index.php?ranklite_sitemap=post&part=$matches[1]', 'top' );
 		add_rewrite_rule( '^sitemap-page-(\d+)\.xml$', 'index.php?ranklite_sitemap=page&part=$matches[1]', 'top' );
+      	add_rewrite_rule( '^sitemap-category-(\d+)\.xml$', 'index.php?ranklite_sitemap=category&part=$matches[1]', 'top' );
+		add_rewrite_rule( '^sitemap-tag-(\d+)\.xml$',      'index.php?ranklite_sitemap=tag&part=$matches[1]', 'top' );
 	}
 
 	/* --------------------------------------------------------------------- */
@@ -326,7 +328,7 @@ public static function template_redirect() {
 	}
 
 	// Parts: post/page only.
-	if ( ! in_array( $kind, array( 'post', 'page' ), true ) ) {
+	if ( ! in_array( $kind, array( 'post', 'page', 'category', 'tag' ), true ) ) {
 		status_header( 404 );
 		exit;
 	}
@@ -343,10 +345,23 @@ public static function template_redirect() {
 	$part = max( 1, absint( $part ) );
 
 	do_action( 'ranklite_sitemap_rendering', $kind, $opts );
-	// The part XML is fully formed and escaped inside render_part().
-	$xml = self::render_part( $opts, $kind, $part );
-	echo $xml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Outputting XML sitemap.
+
+if ( 'category' === $kind ) {
+	$xml = self::render_tax_part( $opts, 'category', $part );
+	echo $xml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	exit;
+}
+
+if ( 'tag' === $kind ) {
+	$xml = self::render_tax_part( $opts, 'post_tag', $part );
+	echo $xml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	exit;
+}
+
+// default: post/page
+$xml = self::render_part( $opts, $kind, $part );
+echo $xml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+exit;
 }
 
 
@@ -373,6 +388,82 @@ public static function template_redirect() {
 		}
 		return max( 0, $count );
 	}
+  
+  protected static function total_for_tax( $taxonomy ) {
+	$count = wp_count_terms(
+		array(
+			'taxonomy'   => $taxonomy,
+			'hide_empty' => false,
+		)
+	);
+
+	if ( is_wp_error( $count ) ) {
+		return 0;
+	}
+
+	return max( 0, (int) $count );
+}
+  
+  protected static function render_tax_part( $opts, $taxonomy, $part ) {
+	// Map taxonomy -> include key in your options.
+	$include_key = ( 'post_tag' === $taxonomy ) ? 'post_tag' : 'category';
+
+	// Taxonomy not included => 404.
+	if ( empty( $opts['sitemaps']['include'][ $include_key ] ) ) {
+		status_header( 404 );
+		return '';
+	}
+
+	$total = self::total_for_tax( $taxonomy );
+	if ( $total <= 0 ) {
+		status_header( 404 );
+		return '';
+	}
+
+	$ppp    = (int) apply_filters( 'ranklite_sitemap_posts_per_file', 1000 );
+	$ppp    = max( 1, $ppp );
+	$offset = ( $part - 1 ) * $ppp;
+
+	if ( $offset >= $total ) {
+		status_header( 404 );
+		return '';
+	}
+
+	$terms = get_terms(
+		array(
+			'taxonomy'   => $taxonomy,
+			'hide_empty' => false,
+			'number'     => $ppp,
+			'offset'     => $offset,
+			'orderby'    => 'id',
+			'order'      => 'ASC',
+		)
+	);
+
+	if ( is_wp_error( $terms ) ) {
+		status_header( 500 );
+		return '';
+	}
+
+	$xml  = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+	$xml .= "<?xml-stylesheet type=\"text/xsl\" href=\"" . esc_url( ranklite_sitemap_stylesheet_url( 'urlset' ) ) . "\"?>\n";
+	$xml .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+
+	foreach ( (array) $terms as $t ) {
+		$link = get_term_link( $t );
+		if ( is_wp_error( $link ) ) {
+			continue;
+		}
+
+		$xml .= "  <url>\n";
+		$xml .= '    <loc>' . esc_url( $link ) . "</loc>\n";
+		// Terms don't have a reliable modified time in core, so omit <lastmod>.
+		$xml .= "  </url>\n";
+	}
+
+	$xml .= "</urlset>";
+	return $xml;
+}
 
 	/**
 	 * Render the index file listing all chunk files.
@@ -435,6 +526,33 @@ public static function template_redirect() {
 				);
 			}
 		}
+      // Add taxonomy chunk sitemaps (category / tag) if enabled.
+$ppf = (int) apply_filters( 'ranklite_sitemap_posts_per_file', 1000 );
+$ppf = max( 1, $ppf );
+
+if ( ! empty( $opts['sitemaps']['include']['category'] ) ) {
+	$total  = self::total_for_tax( 'category' );
+	$chunks = $total > 0 ? (int) ceil( $total / $ppf ) : 0;
+
+	for ( $i = 1; $i <= $chunks; $i++ ) {
+		$items[] = array(
+			'loc'     => home_url( "/sitemap-category-{$i}.xml" ),
+			'lastmod' => '', // no reliable lastmod for terms
+		);
+	}
+}
+
+if ( ! empty( $opts['sitemaps']['include']['post_tag'] ) ) {
+	$total  = self::total_for_tax( 'post_tag' );
+	$chunks = $total > 0 ? (int) ceil( $total / $ppf ) : 0;
+
+	for ( $i = 1; $i <= $chunks; $i++ ) {
+		$items[] = array(
+			'loc'     => home_url( "/sitemap-tag-{$i}.xml" ),
+			'lastmod' => '',
+		);
+	}
+}
 
 		// Build XML.
 		$xml  = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
@@ -753,6 +871,21 @@ public static function template_redirect() {
 			echo $xml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Outputting XML sitemap.
 			exit;
 		}
+      if ( 'category' === $kind ) {
+	$part = max( 1, absint( $part ) );
+	do_action( 'ranklite_sitemap_rendering', 'category', $opts );
+	$xml = self::render_tax_part( $opts, 'category', $part );
+	echo $xml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	exit;
+}
+
+if ( 'tag' === $kind ) {
+	$part = max( 1, absint( $part ) );
+	do_action( 'ranklite_sitemap_rendering', 'tag', $opts );
+	$xml = self::render_tax_part( $opts, 'post_tag', $part );
+	echo $xml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	exit;
+}
 
 		status_header( 404 );
 		exit;

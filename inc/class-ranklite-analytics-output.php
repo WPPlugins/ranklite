@@ -23,7 +23,7 @@ class RankLite_Analytics_Output {
         add_action( 'wp_enqueue_scripts', [ __CLASS__, 'enqueue_consent_assets' ] );
 
         // Banner markup → footer, very late
-        add_action( 'wp_footer', [ __CLASS__, 'maybe_output_consent_banner' ], 9999 );
+        add_action( 'wp_footer', [ __CLASS__, 'maybe_output_consent_banner' ], 5 );
 
         // GTM noscript iframe at footer start
         add_action( 'wp_footer', [ __CLASS__, 'output_gtm_body' ], 0 );
@@ -467,10 +467,15 @@ class RankLite_Analytics_Output {
   if (btnAccept) btnAccept.addEventListener('click', acceptAll);
   if (btnReject) btnReject.addEventListener('click', rejectAll);
   if (btnManage) btnManage.addEventListener('click', function(){
-    if (window.RankLiteConsentSettings && RankLiteConsentSettings.manageAlert) {
-      alert(RankLiteConsentSettings.manageAlert);
-    }
-  });
+  
+  if (window.RankLiteConsent && typeof window.RankLiteConsent.open === 'function') {
+    window.RankLiteConsent.open();
+    return;
+  }
+  if (window.RankLiteConsentSettings && RankLiteConsentSettings.manageAlert) {
+    alert(RankLiteConsentSettings.manageAlert);
+  }
+});
 })();";
 
 

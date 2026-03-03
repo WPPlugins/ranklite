@@ -79,7 +79,7 @@ function ranklite_default_options() {
 				'use_core'       => 0,   // defer to /wp-sitemap.xml when 1.
 				'simple'         => 0,   // one-file mode vs index-of-parts.
 				'simple_limit'   => 200, // 0 = no cap in simple mode.
-				'include'        => array( 'post' => 1, 'page' => 1 ),
+				'include'        => array( 'post' => 1, 'page' => 1, 'category' => 0, 'post_tag' => 0, ),
 				'include_images' => 0,   // add featured image <image:image>.
 				'ping_google'    => 1,
 				'ping_bing'      => 1,

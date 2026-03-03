@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, open graph, meta tags
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -204,6 +204,19 @@ See inline docs for more hooks and parameters.
 
 == Changelog ==
 
+= 1.0.4 =
+* Fix: Sitemap rewrites/router initialization issue on some installs.
+* Add: Optional category and tags sitemap support.
+* Fix: Cookie consent banner now closes correctly on accept/reject/manage.
+
+= 1.0.3 =
+Compatibility and security hardening: improved URL/path handling, safer redirect sanitization, removed cross-hook output buffering, and form handling now reads only required fields.
+
+= 1.0.2 =
+* Security hardening: sanitize/validate inputs in admin handlers and term/meta saves.
+* Fix: close output buffers properly for schema exclusivity.
+* Fix: harden settings import validation.
+
 = 1.0.1 =
 * Code cleanup and compatibility improvements based on WordPress.org review.
 
@@ -228,3 +241,7 @@ Code cleanup and compatibility improvements based on WordPress.org review.
 = 1.0.3 =
 Compatibility and security hardening: improved URL/path handling, safer redirect sanitization, removed cross-hook output buffering, and form handling now reads only required fields.
 
+= 1.0.4 =
+* Fix: Sitemap rewrites/router initialization issue on some installs.
+* Add: Optional category and tags sitemap support.
+* Fix: Cookie consent banner now closes correctly on accept/reject/manage.

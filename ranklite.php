@@ -6,7 +6,7 @@
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * Tested up to: 6.9
- * Version:     1.0.3
+ * Version:     1.0.4
  * Author:      RankLite
  * License:     GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -26,7 +26,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'RANKLITE_VERSION', '1.0.3' );
+define( 'RANKLITE_VERSION', '1.0.4' );
 define( 'RANKLITE_FILE', __FILE__ );
 define( 'RANKLITE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'RANKLITE_URL', plugin_dir_url( __FILE__ ) );
@@ -58,6 +58,12 @@ if ( version_compare( $wp_version, '5.8', '<' ) ) {
 // Includes (ensure these file names/paths exist)
 require_once RANKLITE_DIR . 'inc/functions-helpers.php';   
 require_once RANKLITE_DIR . 'inc/class-ranklite-sitemaps.php';
+
+// Ensure sitemap rewrites + routing are registered on every request.
+if ( class_exists( 'RankLite_Sitemaps' ) ) {
+    RankLite_Sitemaps::init();
+}
+
 require_once RANKLITE_DIR . 'inc/class-ranklite-meta.php';
 require_once RANKLITE_DIR . 'inc/class-ranklite-admin.php';
 require_once RANKLITE_DIR . 'inc/class-ranklite-import-service.php';

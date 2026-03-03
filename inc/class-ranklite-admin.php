@@ -185,6 +185,8 @@ if ( $id > 0 && 0 === strpos( (string) get_post_mime_type( $id ), 'image/' ) ) {
             $clean['sitemaps']['include'] = array(
                 'post' => empty($inc['post']) ? 0 : 1,
                 'page' => empty($inc['page']) ? 0 : 1,
+              	'category' => empty($inc['category']) ? 0 : 1,
+              	'post_tag' => empty($inc['post_tag']) ? 0 : 1,
             );
 
             // One-time legacy migration
@@ -1546,6 +1548,26 @@ public static function field_sitemaps() {
             <?php esc_html_e( 'Pages', 'ranklite' ); ?>
         </label>
     </p>
+
+<p style="margin-top:12px">
+    <strong><?php esc_html_e( 'Include taxonomies', 'ranklite' ); ?></strong><br>
+
+    <label>
+        <input type="checkbox"
+               name="ranklite_options[sitemaps][include][category]"
+               value="1"
+            <?php checked( 1, ! empty( $opts['sitemaps']['include']['category'] ) ); ?>>
+        <?php esc_html_e( 'Categories', 'ranklite' ); ?>
+    </label>
+
+    <label>
+        <input type="checkbox"
+               name="ranklite_options[sitemaps][include][post_tag]"
+               value="1"
+            <?php checked( 1, ! empty( $opts['sitemaps']['include']['post_tag'] ) ); ?>>
+        <?php esc_html_e( 'Tags', 'ranklite' ); ?>
+    </label>
+</p>
 
     <p>
         <label>
