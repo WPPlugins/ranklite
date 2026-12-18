@@ -35,6 +35,7 @@ class RankLite_Meta {
 
         // Head/meta/schema output (priority chosen so it wins and remains early)
         add_action( 'wp_head', [ __CLASS__, 'output_head' ], 5 );
+        add_filter( 'get_canonical_url', [ __CLASS__, 'filter_core_canonical' ], 10, 2 );
 
         // Attachment pages → parent (optional)
         add_action( 'template_redirect', [ __CLASS__, 'attachment_redirect' ] );
@@ -99,7 +100,7 @@ class RankLite_Meta {
         wp_nonce_field( 'ranklite_meta', 'ranklite_meta_nonce' );
 
         $title   = get_post_meta( $post->ID, '_ranklite_title', true );
-        $desc    = get_post_meta( $post->ID, '_ranklite_description', true );
+        $desc    = ranklite_saved_description( $post->ID );
         $robots  = (array) get_post_meta( $post->ID, '_ranklite_robots', true );
         $pro_url = 'https://ranklite.org';
 
@@ -151,7 +152,7 @@ class RankLite_Meta {
                 <p>
                     <label>
                         <strong><?php esc_html_e( 'SEO Title', 'ranklite' ); ?></strong><br>
-                        <input type="text" name="_ranklite_title" class="widefat" value="<?php echo esc_attr( $title ); ?>" maxlength="300">
+                        <input type="text" id="ranklite-seo-title" name="_ranklite_title" class="widefat" value="<?php echo esc_attr( $title ); ?>" maxlength="300">
                         <span class="ranklite-counter" id="rlc-title"></span>
                     </label>
                 </p>
@@ -159,14 +160,26 @@ class RankLite_Meta {
                 <p>
                     <label>
                         <strong><?php esc_html_e( 'Meta Description', 'ranklite' ); ?></strong><br>
-                        <textarea name="_ranklite_description" class="widefat" rows="3" maxlength="500"><?php echo esc_textarea( $desc ); ?></textarea>
+                        <textarea id="ranklite-seo-description" name="_ranklite_description" class="widefat" rows="3" maxlength="500"><?php echo esc_textarea( $desc ); ?></textarea>
                         <span class="ranklite-counter" id="rlc-desc"></span>
                     </label>
                 </p>
 
-                <p>
+                <p class="description"><?php esc_html_e( 'Write a distinct title and a useful summary. Character counts are guides, not ranking limits. Search engines can show a different snippet.', 'ranklite' ); ?>
+                    <a href="https://ranklite.org/docs/quick-start-titles-meta/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Read the titles and descriptions guide', 'ranklite' ); ?></a>
+                </p>
+<p><label for="ranklite-canonical"><strong><?php esc_html_e( 'Preferred URL (canonical)', 'ranklite' ); ?></strong></label>
+                    <input id="ranklite-canonical" type="url" class="widefat" name="_ranklite_canonical_override"
+                        value="<?php echo esc_attr( ranklite_clean_canonical( get_post_meta( $post->ID, '_ranklite_canonical_override', true ) ) ); ?>"
+                        aria-describedby="ranklite-canonical-tip" />
+                    <span id="ranklite-canonical-tip" class="description"><?php esc_html_e( 'Leave blank to use this page’s URL. Use a full URL only when another page is the preferred version of duplicate content.', 'ranklite' ); ?></span>
+                </p>
+<p class="description"><?php esc_html_e( 'Noindex asks search engines not to show this page. Excluding it from a sitemap alone does not prevent indexing.', 'ranklite' ); ?>
+                    <a href="https://ranklite.org/docs/sitemaps/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Read the sitemap guide', 'ranklite' ); ?></a>
+                </p>
+<p>
                     <strong><?php esc_html_e( 'Robots', 'ranklite' ); ?></strong><br>
-                    <label><input type="checkbox" name="_ranklite_robots[]" value="noindex"  <?php checked( in_array( 'noindex', $robots, true ) ); ?>> noindex</label>
+                    <label><input type="checkbox" id="ranklite-robots-noindex" name="_ranklite_robots[]" value="noindex"  <?php checked( in_array( 'noindex', $robots, true ) ); ?>> noindex</label>
                     <label><input type="checkbox" name="_ranklite_robots[]" value="nofollow" <?php checked( in_array( 'nofollow', $robots, true ) ); ?>> nofollow</label>
                     <label><input type="checkbox" name="_ranklite_robots[]" value="noarchive" <?php checked( in_array( 'noarchive', $robots, true ) ); ?>> noarchive</label>
                     <label><input type="checkbox" name="_ranklite_robots[]" value="nosnippet" <?php checked( in_array( 'nosnippet', $robots, true ) ); ?>> nosnippet</label>
@@ -182,6 +195,8 @@ class RankLite_Meta {
             </div>
 
             <div class="ranklite-meta-right">
+                <?php self::render_publish_check( $post ); ?>
+
                 <div class="rl-mc" id="rl-hyg-box" data-post-id="<?php echo (int) $post->ID; ?>">
                     <strong><?php esc_html_e( 'Meta hygiene', 'ranklite' ); ?></strong>
                     <div class="row"><span><?php esc_html_e( 'Title length', 'ranklite' ); ?></span><span id="rl-hyg-title">0</span></div>
@@ -212,7 +227,7 @@ class RankLite_Meta {
         wp_nonce_field( 'ranklite_meta', 'ranklite_meta_nonce' );
 
         $title    = get_post_meta( $post->ID, '_ranklite_title', true );
-        $desc     = get_post_meta( $post->ID, '_ranklite_description', true );
+        $desc     = ranklite_saved_description( $post->ID );
         $robots   = (array) get_post_meta( $post->ID, '_ranklite_robots', true );
         $excluded = get_post_meta( $post->ID, '_ranklite_exclude_sitemap', true ) === '1';
 
@@ -257,17 +272,29 @@ class RankLite_Meta {
 
             <p class="ranklite-field">
                 <label><strong><?php esc_html_e( 'SEO Title', 'ranklite' ); ?></strong></label>
-                <input type="text" name="_ranklite_title" class="widefat" value="<?php echo esc_attr( $title ); ?>" maxlength="300">
+                <input type="text" id="ranklite-seo-title" name="_ranklite_title" class="widefat" value="<?php echo esc_attr( $title ); ?>" maxlength="300">
             </p>
 
             <p class="ranklite-field">
                 <label><strong><?php esc_html_e( 'Meta Description', 'ranklite' ); ?></strong></label>
-                <textarea name="_ranklite_description" class="widefat" rows="3" maxlength="500"><?php echo esc_textarea( $desc ); ?></textarea>
+                <textarea id="ranklite-seo-description" name="_ranklite_description" class="widefat" rows="3" maxlength="500"><?php echo esc_textarea( $desc ); ?></textarea>
             </p>
 
-            <p class="ranklite-field">
+            <p class="description"><?php esc_html_e( 'Write a distinct title and a useful summary. Character counts are guides, not ranking limits. Search engines can show a different snippet.', 'ranklite' ); ?>
+                    <a href="https://ranklite.org/docs/quick-start-titles-meta/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Read the titles and descriptions guide', 'ranklite' ); ?></a>
+                </p>
+<p><label for="ranklite-canonical"><strong><?php esc_html_e( 'Preferred URL (canonical)', 'ranklite' ); ?></strong></label>
+                    <input id="ranklite-canonical" type="url" class="widefat" name="_ranklite_canonical_override"
+                        value="<?php echo esc_attr( ranklite_clean_canonical( get_post_meta( $post->ID, '_ranklite_canonical_override', true ) ) ); ?>"
+                        aria-describedby="ranklite-canonical-tip" />
+                    <span id="ranklite-canonical-tip" class="description"><?php esc_html_e( 'Leave blank to use this page’s URL. Use a full URL only when another page is the preferred version of duplicate content.', 'ranklite' ); ?></span>
+                </p>
+<p class="description"><?php esc_html_e( 'Noindex asks search engines not to show this page. Excluding it from a sitemap alone does not prevent indexing.', 'ranklite' ); ?>
+                    <a href="https://ranklite.org/docs/sitemaps/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Read the sitemap guide', 'ranklite' ); ?></a>
+                </p>
+<p class="ranklite-field">
                 <strong><?php esc_html_e( 'Robots', 'ranklite' ); ?></strong><br>
-                <label><input type="checkbox" name="_ranklite_robots[]" value="noindex"  <?php checked( in_array( 'noindex', $robots, true ) ); ?>> noindex</label><br>
+                <label><input type="checkbox" id="ranklite-robots-noindex" name="_ranklite_robots[]" value="noindex"  <?php checked( in_array( 'noindex', $robots, true ) ); ?>> noindex</label><br>
                 <label><input type="checkbox" name="_ranklite_robots[]" value="nofollow" <?php checked( in_array( 'nofollow', $robots, true ) ); ?>> nofollow</label><br>
                 <label><input type="checkbox" name="_ranklite_robots[]" value="noarchive" <?php checked( in_array( 'noarchive', $robots, true ) ); ?>> noarchive</label><br>
                 <label><input type="checkbox" name="_ranklite_robots[]" value="nosnippet" <?php checked( in_array( 'nosnippet', $robots, true ) ); ?>> nosnippet</label>
@@ -279,6 +306,8 @@ class RankLite_Meta {
                     <?php esc_html_e( 'Exclude from sitemap', 'ranklite' ); ?>
                 </label>
             </p>
+
+            <?php self::render_publish_check( $post ); ?>
 
             <div class="ranklite-product-hygiene" id="ranklite-product-hygiene" data-post-id="<?php echo (int) $post->ID; ?>">
                 <strong><?php esc_html_e( 'Meta hygiene', 'ranklite' ); ?></strong>
@@ -363,7 +392,20 @@ public static function save_post( $post_id ) {
 		if ( '' === $value ) {
 			delete_post_meta( $post_id, $meta_key );
 		} else {
-			update_post_meta( $post_id, $meta_key, $value );
+			update_post_meta( $post_id, $meta_key, wp_slash( $value ) );
+		}
+		if ( '_ranklite_description' === $meta_key ) {
+			delete_post_meta( $post_id, '_ranklite_desc' );
+		}
+	}
+
+	if ( isset( $_POST['_ranklite_canonical_override'] ) && is_string( $_POST['_ranklite_canonical_override'] ) ) {
+		$value = trim( wp_unslash( $_POST['_ranklite_canonical_override'] ) );
+		$canonical = ranklite_clean_canonical( $value );
+		if ( '' === $value ) {
+			delete_post_meta( $post_id, '_ranklite_canonical_override' );
+		} elseif ( '' !== $canonical ) {
+			update_post_meta( $post_id, '_ranklite_canonical_override', wp_slash( $canonical ) );
 		}
 	}
 
@@ -530,6 +572,89 @@ return $site_name;
      * Output core head tags: canonical, robots, description.
      * Runs only on frontend/feed is skipped.
      */
+    public static function filter_core_canonical( $url, $post ) {
+        $custom = ranklite_clean_canonical( get_post_meta( $post->ID, '_ranklite_canonical_override', true ) );
+        return '' !== $custom ? $custom : $url;
+    }
+
+    /**
+     * Shared with the public head so saved overrides and fallbacks agree.
+     */
+    private static function singular_description( $post ) {
+        $saved = ranklite_saved_description( $post->ID );
+        return $saved ? $saved : wp_trim_words(
+            wp_strip_all_tags( get_the_excerpt( $post ) ?: get_post_field( 'post_content', $post ) ),
+            30,
+            ''
+        );
+    }
+
+    /**
+     * Read-only guidance, shown on the existing metabox for saved content.
+     */
+    private static function render_publish_check( $post ) {
+        $page_id = (int) $post->ID;
+        $static_home = 'page' === get_option( 'show_on_front' );
+        $front = $static_home && $page_id === (int) get_option( 'page_on_front' );
+        $listing = $static_home && $page_id === (int) get_option( 'page_for_posts' );
+        $special = $front || $listing;
+        $robots = (array) get_post_meta( $page_id, '_ranklite_robots', true );
+        $preferred = ranklite_clean_canonical( get_post_meta( $page_id, '_ranklite_canonical_override', true ) );
+        $permalink = (string) get_permalink( $post );
+        $own_noindex = ! $listing && in_array( 'noindex', $robots, true );
+        $home_noindex = $special && ( $listing || ! $robots ) && empty( ranklite_get_options()['indexing_rules']['home_index'] );
+        $different = ! $listing && '' !== $preferred && '' !== $permalink
+            && html_entity_decode( $preferred, ENT_QUOTES, 'UTF-8' ) !== html_entity_decode( $permalink, ENT_QUOTES, 'UTF-8' );
+        ?>
+        <details class="rl-mc ranklite-publish-check">
+            <summary><strong><?php esc_html_e( 'Before you publish', 'ranklite' ); ?></strong></summary>
+            <p class="description"><?php esc_html_e( 'This shows RankLite’s output from saved settings, not unsaved edits or Google’s search preview. Save and reload to refresh it.', 'ranklite' ); ?></p>
+            <?php if ( 'auto-draft' === $post->post_status ) : ?>
+                <p><?php esc_html_e( 'Save a draft to see the checks for this page.', 'ranklite' ); ?></p>
+            <?php else : ?>
+                <?php if ( $special ) : ?>
+                    <p><?php esc_html_e( 'This is your homepage or posts page. RankLite uses the Home title template here instead of the ordinary single-page title.', 'ranklite' ); ?>
+                    <?php if ( current_user_can( 'manage_options' ) ) : ?>
+                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=ranklite-general' ) ); ?>"><?php esc_html_e( 'Open RankLite General', 'ranklite' ); ?></a>
+                    <?php endif; ?></p>
+                <?php else :
+                    $page_title = ranklite_build_meta_title( $post );
+                    $description = self::singular_description( $post );
+                    ?>
+                    <p><strong><?php esc_html_e( 'SEO title:', 'ranklite' ); ?></strong>
+                        <?php echo esc_html( $page_title ); ?>
+                        <a href="#ranklite-seo-title"><?php esc_html_e( 'Edit title', 'ranklite' ); ?></a></p>
+                    <p><strong><?php esc_html_e( 'Meta description:', 'ranklite' ); ?></strong>
+                        <?php echo $description ? esc_html( $description ) : esc_html__( 'None from the saved fields or content.', 'ranklite' ); ?>
+                        <a href="#ranklite-seo-description"><?php esc_html_e( 'Edit description', 'ranklite' ); ?></a></p>
+                <?php endif; ?>
+                <?php if ( ! (bool) get_option( 'blog_public' ) ) : ?>
+                    <p><strong><?php esc_html_e( 'Search visibility:', 'ranklite' ); ?></strong>
+                        <?php esc_html_e( 'WordPress is set to discourage indexing across the site.', 'ranklite' ); ?>
+                        <?php if ( current_user_can( 'manage_options' ) ) : ?>
+                            <a href="<?php echo esc_url( admin_url( 'options-reading.php' ) ); ?>"><?php esc_html_e( 'Review Reading settings', 'ranklite' ); ?></a>
+                        <?php endif; ?></p>
+                <?php endif; ?>
+                <?php if ( $own_noindex || $home_noindex ) : ?>
+                    <p><strong><?php esc_html_e( 'Noindex is set:', 'ranklite' ); ?></strong>
+                        <?php esc_html_e( 'Keep this only if this page should stay out of search.', 'ranklite' ); ?>
+                        <?php if ( $own_noindex ) : ?>
+                            <a href="#ranklite-robots-noindex"><?php esc_html_e( 'Review noindex', 'ranklite' ); ?></a>
+                        <?php elseif ( current_user_can( 'manage_options' ) ) : ?>
+                            <a href="<?php echo esc_url( admin_url( 'admin.php?page=ranklite-general' ) ); ?>"><?php esc_html_e( 'Review Home indexing', 'ranklite' ); ?></a>
+                        <?php endif; ?></p>
+                <?php endif; ?>
+                <?php if ( $different ) : ?>
+                    <p><strong><?php esc_html_e( 'Preferred URL points elsewhere:', 'ranklite' ); ?></strong>
+                        <code style="overflow-wrap:anywhere"><?php echo esc_html( $preferred ); ?></code>
+                        <a href="#ranklite-canonical"><?php esc_html_e( 'Review preferred URL', 'ranklite' ); ?></a></p>
+                <?php endif; ?>
+            <?php endif; ?>
+            <p><a href="https://ranklite.org/docs/quick-start-titles-meta/"><?php esc_html_e( 'Titles & Meta guide', 'ranklite' ); ?></a></p>
+        </details>
+        <?php
+    }
+
     public static function output_head() {
         if ( is_admin() || is_feed() ) {
             return;
@@ -587,7 +712,7 @@ if ( isset( $opts['site_identity'], $opts['site_identity']['tagline'] ) && is_st
             }
         }
 
-        if ( $canonical ) {
+        if ( $canonical && ( ! is_singular() || false === has_action( 'wp_head', 'rel_canonical' ) ) ) {
             echo "\n<link rel=\"canonical\" href=\"" . esc_url( $canonical ) . "\" />\n";
         }
         if ( $robots ) {
@@ -605,14 +730,7 @@ if ( isset( $opts['site_identity'], $opts['site_identity']['tagline'] ) && is_st
             if ( ! $meta_title ) {
                 $meta_title = sprintf( '%s | %s', get_the_title( $post ), $site_name );
             }
-            $meta_desc = get_post_meta( $post->ID, '_ranklite_description', true );
-            if ( ! $meta_desc ) {
-                $meta_desc = wp_trim_words(
-                    wp_strip_all_tags( get_the_excerpt( $post ) ?: get_post_field( 'post_content', $post ) ),
-                    30,
-                    ''
-                );
-            }
+            $meta_desc = self::singular_description( $post );
         } elseif ( is_home() || is_front_page() ) {
     if ( ! empty( $home['title'] ) ) {
         $meta_title = $home['title'];

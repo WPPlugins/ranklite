@@ -20,6 +20,80 @@ class RankLite_Import_Service {
 	const POLICY_OVERWRITE       = 'overwrite';
 	const POLICY_FILL_EMPTY      = 'fill_empty';
 
+	const REVIEW_BATCH = 50;
+
+	/** A stable, bounded page for the admin preview workflow. */
+	public function review_batch( $page ) {
+		$ids = $this->query_post_ids( self::REVIEW_BATCH, max( 1, (int) $page ) );
+		update_meta_cache( 'post', $ids );
+		$rows = array();
+		foreach ( $ids as $id ) {
+			$row = $this->review_row( $id );
+			if ( $row ) {
+				$rows[ $id ] = $row;
+			}
+		}
+		return array( 'scanned' => count( $ids ), 'rows' => $rows );
+	}
+
+	private function review_row( $id ) {
+		$status = get_post_status( $id );
+		if ( ! in_array( $status, array( 'publish', 'private', 'draft', 'pending' ), true ) || ! current_user_can( 'edit_post', $id ) ) {
+			return array();
+		}
+		$incoming = $this->gather_from_all_sources( $id );
+		foreach ( $incoming as $key => $value ) {
+			if ( 'robots' === $key ) {
+				continue;
+			}
+			if ( in_array( $key, array( 'canonical', 'og_image' ), true ) ) {
+				$incoming[ $key ] = ranklite_clean_canonical( $value );
+			} else {
+				// Do not copy proprietary replacement variables as literal public text.
+				$incoming[ $key ] = is_string( $value ) && ! preg_match( '/%%[^%]+%%|%[a-z][a-z0-9_]*(?:\([^%]*\))?%|#[a-z][a-z0-9_]*/i', $value )
+					? sanitize_text_field( $value ) : '';
+			}
+		}
+
+		$existing = $this->read_ranklite_meta( $id );
+		$decision = $this->decide_merge( $existing, $incoming, self::POLICY_FILL_EMPTY );
+		// Existing indexing instructions always win in the reviewed workflow.
+		if ( metadata_exists( 'post', $id, '_ranklite_robots' ) ) {
+			$decision['robots'] = $existing['robots'];
+		}
+		$diff = array_filter( $this->diff_changes( $existing, $decision ) );
+		if ( ! $diff ) {
+			return array();
+		}
+
+		$values = array_intersect_key( $decision, $diff );
+		return array(
+			'values' => $values,
+			'fingerprint' => hash( 'sha256', (string) wp_json_encode( array( $existing, $values ) ) ),
+		);
+	}
+
+	/** Revalidate reviewed values immediately before applying them. */
+	public function apply_reviewed_batch( $rows ) {
+		$result = array( 'applied' => 0, 'skipped' => 0 );
+		foreach ( array_slice( $rows, 0, self::REVIEW_BATCH, true ) as $id => $old ) {
+			$current = $this->review_row( $id );
+			if ( ! $current || ! hash_equals( $old['fingerprint'], $current['fingerprint'] ) ) {
+				$result['skipped']++;
+				continue;
+			}
+			$values = $current['values'];
+			$this->write_ranklite_meta( $id, $values, array_fill_keys( array_keys( $values ), true ) );
+			$stored = $this->read_ranklite_meta( $id );
+			if ( ! $this->has_changes( array_intersect_key( $this->diff_changes( $stored, array_merge( $stored, $values ) ), $values ) ) ) {
+				$result['applied']++;
+			} else {
+				$result['skipped']++;
+			}
+		}
+		return $result;
+	}
+
 	// --- PUBLIC API --------------------------------------------------------
 
 	/**
@@ -461,9 +535,9 @@ public function run( $args = array() ) {
 	public function read_ranklite_meta( $post_id ) {
 		return array(
 			'title'     => get_post_meta( $post_id, '_ranklite_title', true ) ?: null,
-			'desc'      => get_post_meta( $post_id, '_ranklite_desc', true ) ?: null,
+			'desc'      => ranklite_saved_description( $post_id ) ?: null,
 			'robots'    => $this->normalize_robots( get_post_meta( $post_id, '_ranklite_robots', true ) ?: array() ),
-			'canonical' => get_post_meta( $post_id, '_ranklite_canonical', true ) ?: null,
+			'canonical' => get_post_meta( $post_id, '_ranklite_canonical_override', true ) ?: null,
 			'og_title'  => get_post_meta( $post_id, '_ranklite_og_title', true ) ?: null,
 			'og_desc'   => get_post_meta( $post_id, '_ranklite_og_desc', true ) ?: null,
 			'og_image'  => get_post_meta( $post_id, '_ranklite_og_image', true ) ?: null,
@@ -480,25 +554,25 @@ public function run( $args = array() ) {
 	 */
 	public function write_ranklite_meta( $post_id, $decision, $diff_flags ) {
 		if ( ! empty( $diff_flags['title'] ) ) {
-			update_post_meta( $post_id, '_ranklite_title', sanitize_text_field( $decision['title'] ) );
+			update_post_meta( $post_id, '_ranklite_title', wp_slash( sanitize_text_field( $decision['title'] ) ) );
 		}
 		if ( ! empty( $diff_flags['desc'] ) ) {
-			update_post_meta( $post_id, '_ranklite_desc', sanitize_text_field( $decision['desc'] ) );
+			update_post_meta( $post_id, '_ranklite_description', wp_slash( sanitize_text_field( $decision['desc'] ) ) );
 		}
 		if ( ! empty( $diff_flags['robots'] ) ) {
 			update_post_meta( $post_id, '_ranklite_robots', $this->normalize_robots( $decision['robots'] ) );
 		}
 		if ( ! empty( $diff_flags['canonical'] ) ) {
-			update_post_meta( $post_id, '_ranklite_canonical', esc_url_raw( $decision['canonical'] ) );
+			update_post_meta( $post_id, '_ranklite_canonical_override', wp_slash( ranklite_clean_canonical( $decision['canonical'] ) ) );
 		}
 		if ( ! empty( $diff_flags['og_title'] ) ) {
-			update_post_meta( $post_id, '_ranklite_og_title', sanitize_text_field( $decision['og_title'] ) );
+			update_post_meta( $post_id, '_ranklite_og_title', wp_slash( sanitize_text_field( $decision['og_title'] ) ) );
 		}
 		if ( ! empty( $diff_flags['og_desc'] ) ) {
-			update_post_meta( $post_id, '_ranklite_og_desc', sanitize_text_field( $decision['og_desc'] ) );
+			update_post_meta( $post_id, '_ranklite_og_desc', wp_slash( sanitize_text_field( $decision['og_desc'] ) ) );
 		}
 		if ( ! empty( $diff_flags['og_image'] ) ) {
-			update_post_meta( $post_id, '_ranklite_og_image', esc_url_raw( $decision['og_image'] ) );
+			update_post_meta( $post_id, '_ranklite_og_image', wp_slash( esc_url_raw( $decision['og_image'] ) ) );
 		}
 
 		// Optional: a small hash to skip no-ops on re-runs.
@@ -540,7 +614,7 @@ public function run( $args = array() ) {
 	protected function query_post_ids( $per_page, $page ) {
 		$query = new WP_Query(
 			array(
-				'post_type'              => get_post_types( array( 'public' => true ) ),
+				'post_type'              => array_values( array_diff( get_post_types( array( 'public' => true ) ), array( 'attachment' ) ) ),
 				'post_status'            => array( 'publish', 'private', 'draft', 'pending' ),
 				'fields'                 => 'ids',
 				'orderby'                => 'ID',
@@ -612,7 +686,7 @@ public function run( $args = array() ) {
 		}
 
 		if ( is_array( $in ) ) {
-			$in = array_map( 'strtolower', $in );
+			$in = array_map( 'strtolower', array_filter( $in, 'is_string' ) );
 		}
 
 		$valid = array( 'noindex', 'nofollow', 'noarchive', 'nosnippet' );

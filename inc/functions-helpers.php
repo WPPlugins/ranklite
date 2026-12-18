@@ -81,8 +81,8 @@ function ranklite_default_options() {
 				'simple_limit'   => 200, // 0 = no cap in simple mode.
 				'include'        => array( 'post' => 1, 'page' => 1, 'category' => 0, 'post_tag' => 0, ),
 				'include_images' => 0,   // add featured image <image:image>.
-				'ping_google'    => 1,
-				'ping_bing'      => 1,
+				'ping_google'    => 0,
+				'ping_bing'      => 0,
 			),
 
 			// Schema.org (JSON-LD).
@@ -247,11 +247,35 @@ function ranklite_current_url() {
  * @param int $post_id Optional post ID.
  * @return string
  */
+function ranklite_saved_description( $post_id ) {
+	$value = get_post_meta( $post_id, '_ranklite_description', true );
+	if ( '' === $value && ! metadata_exists( 'post', $post_id, '_ranklite_description' ) ) {
+		$value = get_post_meta( $post_id, '_ranklite_desc', true );
+	}
+	return is_string( $value ) ? $value : '';
+}
+
+/** Validate a manually chosen HTTP(S) canonical, without requesting the URL. */
+function ranklite_clean_canonical( $value ) {
+	if ( ! is_string( $value ) || ! preg_match( '~^https?://~i', trim( $value ) ) || preg_match( '/[\x00-\x20\x7F]/', trim( $value ) ) ) {
+		return '';
+	}
+	$url = esc_url_raw( trim( $value ), array( 'https', 'http' ) );
+	$parts = wp_parse_url( $url );
+	if ( empty( $parts['host'] ) || ! in_array( $parts['scheme'] ?? '', array( 'https', 'http' ), true )
+		|| isset( $parts['user'] ) || isset( $parts['pass'] ) || isset( $parts['fragment'] ) ) {
+		return '';
+	}
+	return $url;
+}
+
+/** Canonical for the current query. */
 function ranklite_canonical_url( $post_id = 0 ) {
 	if ( is_singular() ) {
 		$pid = $post_id ? (int) $post_id : (int) get_queried_object_id();
 		if ( $pid ) {
-			return get_permalink( $pid );
+			$custom = ranklite_clean_canonical( get_post_meta( $pid, '_ranklite_canonical_override', true ) );
+			return '' !== $custom ? $custom : get_permalink( $pid );
 		}
 	}
 
@@ -263,40 +287,8 @@ function ranklite_canonical_url( $post_id = 0 ) {
 	return ranklite_current_url();
 }
 
-/**
- * Ping search engines when sitemap changes.
- * Respects sitemaps.enabled option.
- *
- * @since 1.0.0
- *
- * @return void
- */
-function ranklite_ping_search_engines() {
-	$opts = ranklite_get_options();
-	if ( empty( $opts['sitemaps']['enabled'] ) ) {
-		return;
-	}
-
-	$sitemap   = home_url( '/sitemap.xml' );
-	$endpoints = array();
-
-	if ( ! empty( $opts['sitemaps']['ping_google'] ) ) {
-		$endpoints[] = 'https://www.google.com/ping?sitemap=' . rawurlencode( $sitemap );
-	}
-	if ( ! empty( $opts['sitemaps']['ping_bing'] ) ) {
-		$endpoints[] = 'https://www.bing.com/ping?sitemap=' . rawurlencode( $sitemap );
-	}
-
-	foreach ( $endpoints as $url ) {
-		wp_remote_get(
-			$url,
-			array(
-				'timeout'  => 3,
-				'blocking' => false, // fire-and-forget.
-			)
-		);
-	}
-}
+/** Retained for compatibility. Google and Bing retired anonymous sitemap pings. */
+function ranklite_ping_search_engines() {}
 
 /**
  * Helper for XSL stylesheet URLs used by sitemap XML.

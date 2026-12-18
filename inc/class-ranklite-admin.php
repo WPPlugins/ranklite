@@ -174,8 +174,6 @@ if ( $id > 0 && 0 === strpos( (string) get_post_mime_type( $id ), 'image/' ) ) {
             $clean['sitemaps']['enabled']        = empty($in['enabled']) ? 0 : 1;
             $clean['sitemaps']['use_core']       = empty($in['use_core']) ? 0 : 1;
             $clean['sitemaps']['include_images'] = empty($in['include_images']) ? 0 : 1;
-            $clean['sitemaps']['ping_google']    = empty($in['ping_google']) ? 0 : 1;
-            $clean['sitemaps']['ping_bing']      = empty($in['ping_bing']) ? 0 : 1;
 
             $clean['sitemaps']['simple'] = empty($in['simple']) ? 0 : 1;
             $lim = isset($in['simple_limit']) ? (int) $in['simple_limit'] : ($clean['sitemaps']['simple_limit'] ?? 200);
@@ -447,7 +445,7 @@ if ( isset( $input['wipe_on_uninstall'] ) ) {
 
         // Detect potential conflicts
         $conflicts = array();
-        if ( defined('WPSEO_VERSION') || get_option('wpseo_titles') ) $conflicts[] = 'Yoast SEO';
+        if ( defined('WPSEO_VERSION') ) $conflicts[] = 'Yoast SEO';
         if ( defined('RANK_MATH_VERSION') ) $conflicts[] = 'Rank Math';
         if ( defined('SEOPRESS_VERSION') )  $conflicts[] = 'SEOPress';
         if ( defined('AIOSEO_VERSION') )    $conflicts[] = 'AIOSEO';
@@ -499,6 +497,13 @@ if ( isset( $input['wipe_on_uninstall'] ) ) {
 
         echo '<div class="wrap ranklite-wrap">';
         self::render_header('ranklite-dashboard');
+        echo '<div class="ranklite-card"><h2>' . esc_html__( 'Start with the essentials', 'ranklite' ) . '</h2>';
+        echo '<ol>';
+        echo '<li>' . esc_html__( 'Moving from another SEO plugin? Back up your site and preview what RankLite can copy.', 'ranklite' ) . ' <a href="' . esc_url( admin_url( 'admin.php?page=ranklite-migration' ) ) . '">' . esc_html__( 'Preview migration', 'ranklite' ) . '</a></li>';
+        echo '<li>' . esc_html__( 'Give your key pages a distinct title and a useful search description.', 'ranklite' ) . ' <a href="https://ranklite.org/docs/quick-start-titles-meta/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Titles and descriptions', 'ranklite' ) . '</a></li>';
+        echo '<li>' . esc_html__( 'Check that your sitemap opens and lists the pages you want search engines to find.', 'ranklite' ) . ' <a href="' . esc_url( admin_url( 'admin.php?page=ranklite-sitemaps' ) ) . '">' . esc_html__( 'Sitemap settings', 'ranklite' ) . '</a></li>';
+        echo '</ol><p><a href="https://ranklite.org/docs/" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Browse RankLite SEO guides', 'ranklite' ) . '</a></p></div>';
+
 
         // Quick Overview
         echo '<div class="ranklite-card">';
@@ -1349,7 +1354,7 @@ public static function render_help(){
             // Migration
             echo '<div class="rl-box" style="margin-top:12px">';
                 echo '<h3>'.esc_html__('Migration from other SEO plugins','ranklite').'</h3>';
-                echo '<p>'.esc_html__('Use Tools → Migration to copy title/description/robots from Yoast, Rank Math, SEOPress, or AIOSEO.','ranklite').'</p>';
+                echo '<p>'.esc_html__('Open RankLite → Migration to preview and copy supported post metadata. Global templates and redirects are not imported.','ranklite').'</p>';
                 echo '<p>'.esc_html__('Try Dry-Run first, then Run Full Migration. Safe & non-destructive.','ranklite').'</p>';
             echo '</div>';
 
@@ -1579,21 +1584,9 @@ public static function field_sitemaps() {
         </label>
     </p>
 
-    <p>
-        <label>
-            <input type="checkbox"
-                   name="ranklite_options[sitemaps][ping_google]"
-                   value="1"
-                <?php checked( 1, ! empty( $opts['sitemaps']['ping_google'] ) ); ?>>
-            <?php esc_html_e( 'Ping Google on updates', 'ranklite' ); ?>
-        </label>
-        <label>
-            <input type="checkbox"
-                   name="ranklite_options[sitemaps][ping_bing]"
-                   value="1"
-                <?php checked( 1, ! empty( $opts['sitemaps']['ping_bing'] ) ); ?>>
-            <?php esc_html_e( 'Ping Bing on updates', 'ranklite' ); ?>
-        </label>
+    <p class="description">
+        <?php esc_html_e( 'Submit the active sitemap in Google Search Console or Bing Webmaster Tools. It helps discovery, but does not guarantee indexing.', 'ranklite' ); ?>
+        <a href="https://ranklite.org/docs/sitemaps/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open the sitemap guide', 'ranklite' ); ?></a>
     </p>
 
     <p class="description">

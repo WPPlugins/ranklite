@@ -2,13 +2,13 @@
 Contributors: ranklite
 Tags: seo, sitemap, schema, open graph, meta tags
 Requires at least: 5.8
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Fast, clean SEO: titles & meta, Open Graph/Twitter Cards, JSON-LD schema, and XML sitemaps with Google/Bing pings. No bloat, no tracking.
+Fast, clean SEO: titles & meta, Open Graph/Twitter Cards, JSON-LD schema, and XML sitemaps. No bloat, no tracking.
 
 == Description ==
 
@@ -17,8 +17,8 @@ Fast, clean SEO: titles & meta, Open Graph/Twitter Cards, JSON-LD schema, and XM
 - **Titles & Meta Descriptions** per post/page with live counters
 - Global defaults with smart fallbacks
 - **Open Graph** & **Twitter Cards** (title, description, image)
-- **Canonical** and **robots** meta (index/noindex, follow/nofollow)
-- **XML Sitemaps** (`/sitemap.xml`) with pretty permalink support and **pings to Google & Bing**
+- **Canonical** and **robots** controls, with an optional preferred URL per page
+- **XML Sitemaps** (`/sitemap.xml`) with pretty permalink support
 - **JSON-LD Schema** for Website, Article, Breadcrumbs + FAQ/How-to blocks (basic)
 - **Breadcrumbs** output helper
 - **Manual 301 Redirects**
@@ -26,13 +26,14 @@ Fast, clean SEO: titles & meta, Open Graph/Twitter Cards, JSON-LD schema, and XM
 - Optional **data wipe** on uninstall
 - Multisite-aware and performance-minded
 
-No telemetry. No ad pixels. No phone-home calls—everything stays on your site.
+RankLite does not collect plugin usage telemetry. Optional Google Analytics and Tag Manager integrations can load Google scripts when enabled; see External services.
 
 ### Why RankLite?
 
 - **Performance first.** Lightweight code, minimal queries, no admin nag spam.
-- **No lock-in.** Uses standard WordPress fields/meta so you can switch any time.
-- **Clean UI.** Sensible defaults and clear controls that won’t overwhelm you.
+- **Review before switching.** Preview supported SEO metadata before importing. Only blank RankLite fields are filled; existing RankLite values are kept.
+- **SEO Health.** Run a local check for indexing, duplicate titles, and conflicting sitemap signals.
+- **Clear controls.** Short tips next to key settings link to practical RankLite guides without loading a feed in your dashboard.
 
 ### What’s included in the Free version?
 
@@ -40,7 +41,7 @@ No telemetry. No ad pixels. No phone-home calls—everything stays on your site.
 - Canonical, robots
 - Open Graph & Twitter Cards
 - Website/Article/Breadcrumbs + FAQ/How-to schema (basic, JSON-LD)
-- XML sitemaps with **Google/Bing pings**
+- XML sitemaps with a sitemap link in robots.txt
 - Breadcrumbs helper
 - Manual redirects (301)
 - Analytics & GTM helpers
@@ -58,19 +59,19 @@ A separate Pro add-on (not required) can extend RankLite with AI-assisted titles
 - **Robots** (index/noindex, follow/nofollow) per post and global
 - **Sitemaps**: index + post types; pretty `/sitemap.xml` with:
   - Fallback query route for non-pretty permalinks
-  - **Automatic pings to Google and Bing** when content changes (with safe throttling)
+  - Submit the sitemap through Google Search Console or Bing Webmaster Tools
 - **Schema**: Website, Article, Breadcrumbs + FAQ/How-to via blocks (basic) with safe defaults
 - **Breadcrumbs**: simple template function/filter to output a trail
 - **Redirects**: add simple 301 manual redirects from an admin screen
 - **Analytics**: GA4/gtag and GTM helpers (paste ID and go)
 - **Developer-friendly** (filters/actions documented below)
-- **Privacy-friendly**: no data leaves your site
+- **No plugin usage telemetry**; optional analytics are off until configured
 
 == Screenshots ==
 
 1. Titles & Meta: per-post editor with live counters
 2. Global settings: Titles, Social, Indexing
-3. XML Sitemaps settings with Google/Bing pings
+3. XML Sitemaps settings and submission guidance
 4. Schema (Website, Article, FAQ, How-to) basic controls
 5. Analytics helpers (GA4/GTAG & GTM passthrough settings)
 6. Redirects screen (manual 301s)
@@ -80,14 +81,14 @@ A separate Pro add-on (not required) can extend RankLite with AI-assisted titles
 
 1. Upload the plugin folder to `/wp-content/plugins/ranklite/` or install it from **Plugins → Add New**.
 2. Activate **RankLite**.
-3. Go to **Settings → RankLite** to configure Titles, Social, Indexing, Sitemaps, Schema, and Tools.
+3. Go to **RankLite → General** to configure Titles, Social and Indexing. Use **RankLite → Sitemaps**, **Schema**, and **Tools** for more options.
 4. Optional: Add your GA4/GTAG or GTM container ID in **Analytics**.
 
 == Frequently Asked Questions ==
 
 = Does the plugin collect any personal data? =
 
-No. RankLite does not send data to external servers and does not implement telemetry. See the Privacy section.
+RankLite does not collect plugin usage telemetry. If you enable Google Analytics or Tag Manager, its scripts can collect data from site visitors. See Privacy and External services.
 
 = Will it work with caching plugins? =
 
@@ -95,7 +96,7 @@ Yes. RankLite only outputs meta/schema/headers and a dynamic sitemap. Everything
 
 = Can I noindex specific content? =
 
-Yes. Use the global defaults in **Settings → RankLite → Indexing**, and override per post/page inside the meta box.
+Yes. Use the global defaults in **RankLite → General → Indexing**, and override per post/page inside the meta box.
 
 = Does it write to robots.txt on disk? =
 
@@ -103,11 +104,10 @@ No. RankLite uses the `robots_txt` filter to serve a virtual robots.txt.
 
 = How do I remove all plugin data on uninstall? =
 
-In **Settings → RankLite → Tools**, enable **“Wipe all data on uninstall”**. When checked, RankLite deletes its options and (optionally) RankLite post/term meta upon uninstall.
+In **RankLite → Tools**, enable **“Wipe all data on uninstall”**. When checked, RankLite deletes its options and (optionally) RankLite post/term meta upon uninstall.
 
-= Does RankLite ping Google and Bing when sitemaps change? =
-
-Yes. When sitemaps are enabled, RankLite will ping Google and Bing when content changes, using short timeouts and safe throttling so it doesn’t slow down your site.
+= How do I submit my sitemap? =
+Submit the active sitemap in Google Search Console or Bing Webmaster Tools. RankLite no longer sends anonymous sitemap pings because both search engines retired those endpoints.
 
 = Is WooCommerce supported? =
 
@@ -131,23 +131,12 @@ If you enable Analytics or GTM helpers, you are integrating external services—
 
 - Minimal queries and safe caching behavior
 - No assets loaded on the front end unless necessary
-- Short timeouts and safe throttling for sitemap pings to Google/Bing
 
 == External services ==
 
 This plugin can optionally connect to the following external services:
 
-1. Google Search and Bing (sitemap ping)
-- What it does: When sitemap pinging is enabled, RankLite can notify search engines that your sitemap has been updated.
-- What is sent: The public URL of your sitemap is sent as a query parameter to:
-  - https://www.google.com/ping?sitemap=
-  - https://www.bing.com/ping?sitemap=
-- When: Only when sitemap pinging is enabled in the plugin settings and a sitemap is generated/updated.
-- Terms / Privacy:
-  - Google: https://policies.google.com/privacy / https://policies.google.com/terms
-  - Microsoft (Bing): https://privacy.microsoft.com / https://www.microsoft.com/servicesagreement
-
-2. Google Analytics / Google Tag Manager (optional)
+Google Analytics / Google Tag Manager (optional)
 - What it does: If you choose to enable Analytics or Tag Manager in RankLite, the plugin outputs the official tracking/snippet code provided by Google.
 - What is sent: Standard analytics/usage data as defined by Google, associated with your own property IDs (e.g. GA4, GTM). No additional data is sent by RankLite beyond what Google’s scripts normally collect.
 - When: Only when you explicitly enable these features and enter your own tracking IDs.
@@ -204,6 +193,15 @@ See inline docs for more hooks and parameters.
 
 == Changelog ==
 
+= 1.0.5 =
+* Show the saved SEO title and description and surface intentional indexing controls in a Before you publish panel.
+* Add on-demand SEO Health checks for search visibility, duplicate titles, and sitemap/canonical conflicts.
+* Preview the exact migration changes before copying them in small batches. Existing RankLite SEO values are preserved.
+* Add an optional per-page canonical URL and contextual SEO tips with links to the RankLite guides.
+* Fix imported descriptions so they appear in the editor and in page metadata; preserve previously imported descriptions.
+* Stop sending requests to retired Google and Bing sitemap ping endpoints.
+
+
 = 1.0.4 =
 * Fix: Sitemap rewrites/router initialization issue on some installs.
 * Add: Optional category and tags sitemap support.
@@ -223,7 +221,7 @@ Compatibility and security hardening: improved URL/path handling, safer redirect
 = 1.0.0 =
 * Initial public release.
 * Titles & meta with counters and fallbacks.
-* XML sitemaps with pretty `/sitemap.xml`, fallback routes, and Google/Bing pings.
+* XML sitemaps with pretty `/sitemap.xml`, fallback routes.
 * Website/Article/Breadcrumbs + FAQ/How-to schema (basic, JSON-LD).
 * Open Graph/Twitter Cards, breadcrumbs helper, manual redirects, analytics/GTM helpers.
 * Tools screen with wipe-on-uninstall option and uninstall cleanup logic.

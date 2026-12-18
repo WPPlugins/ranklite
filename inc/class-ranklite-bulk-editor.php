@@ -270,7 +270,7 @@ wp_register_script(
                 $i++;
                 $pid     = get_the_ID();
                 $seo_t   = get_post_meta( $pid, '_ranklite_title', true );
-                $seo_d   = get_post_meta( $pid, '_ranklite_description', true );
+                $seo_d   = ranklite_saved_description( $pid );
                 $t_id    = 'rlb-title-'.$pid;
                 $d_id    = 'rlb-desc-'.$pid;
 
@@ -398,7 +398,8 @@ public static function handle_save() {
 
 	foreach ( $items as $pid => $data ) {
 		update_post_meta( $pid, '_ranklite_title', $data['title'] );
-		update_post_meta( $pid, '_ranklite_description', $data['desc'] );
+		update_post_meta( $pid, '_ranklite_description', wp_slash( $data['desc'] ) );
+		delete_post_meta( $pid, '_ranklite_desc' );
 	}
 
 	$ptype = isset( $_POST['ptype'] ) ? sanitize_key( wp_unslash( $_POST['ptype'] ) ) : 'post';

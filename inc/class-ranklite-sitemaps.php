@@ -44,10 +44,6 @@ class RankLite_Sitemaps {
 
 		// Robots.txt integration.
 		add_filter( 'robots_txt', array( __CLASS__, 'robots_txt' ), 99, 2 );
-
-		// Pings.
-		add_action( 'transition_post_status', array( __CLASS__, 'maybe_ping_on_publish' ), 10, 3 );
-		add_action( 'update_option_ranklite_options', array( __CLASS__, 'maybe_ping_on_settings' ), 10, 3 );
 	}
 
 	/**

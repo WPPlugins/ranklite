@@ -354,7 +354,7 @@ class RankLite_Social {
 
 			// Fall back to RankLite meta description.
 			if ( ! $desc ) {
-				$desc = get_post_meta( $post->ID, '_ranklite_description', true ); // FIX: key name.
+				$desc = ranklite_saved_description( $post->ID ); // FIX: key name.
 			}
 			if ( ! $desc ) {
 				$desc = self::fallback_description_from_content( $post );

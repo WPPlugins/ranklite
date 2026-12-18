@@ -274,7 +274,7 @@ public static function render( $post ) {
 		$title_check = get_the_title( $post );
 	}
 
-	$desc_check = get_post_meta( $post->ID, '_ranklite_description', true );
+	$desc_check = ranklite_saved_description( $post->ID );
 	if ( ! $desc_check ) {
 		$desc_check = has_excerpt( $post )
 			? $post->post_excerpt

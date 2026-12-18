@@ -238,7 +238,7 @@ if ( $json ) {
 			$headline = mb_substr( $headline, 0, 107 ) . '…';
 		}
 
-		$desc = get_post_meta( $post->ID, '_ranklite_description', true );
+		$desc = ranklite_saved_description( $post->ID );
 		if ( ! $desc ) {
 			$desc = has_excerpt( $post )
 				? $post->post_excerpt

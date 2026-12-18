@@ -5,8 +5,8 @@
  * Description: Lightweight SEO plugin with titles, meta, sitemaps, schema, and simple analytics integrations.
  * Requires at least: 5.8
  * Requires PHP: 7.4
- * Tested up to: 6.9
- * Version:     1.0.4
+ * Tested up to: 7.2
+ * Version:     1.0.5
  * Author:      RankLite
  * License:     GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -26,7 +26,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'RANKLITE_VERSION', '1.0.4' );
+define( 'RANKLITE_VERSION', '1.0.5' );
 define( 'RANKLITE_FILE', __FILE__ );
 define( 'RANKLITE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'RANKLITE_URL', plugin_dir_url( __FILE__ ) );
@@ -70,6 +70,8 @@ require_once RANKLITE_DIR . 'inc/class-ranklite-import-service.php';
 
 if ( is_admin() ) {
     require_once RANKLITE_DIR . 'inc/class-ranklite-import-controller.php';
+    require_once RANKLITE_DIR . 'inc/class-ranklite-seo-health.php';
+    RankLite_SEO_Health::init();
 }
 
 require_once RANKLITE_DIR . 'inc/class-ranklite-social.php';

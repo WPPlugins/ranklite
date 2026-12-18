@@ -32,6 +32,8 @@ function ranklite_do_uninstall_site( $do_full_wipe ) {
 	$post_meta_keys = array(
 		'_ranklite_title',
 		'_ranklite_description',
+		'_ranklite_desc',
+		'_ranklite_canonical_override',
 		'_ranklite_robots',
 		'_ranklite_exclude_sitemap',
 	);
